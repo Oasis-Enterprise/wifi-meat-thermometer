@@ -14,7 +14,7 @@ I used Claude for help with the case design, the firmware and the app. I did the
 | --- | --- |
 | `esphome/meat-thermometer.yaml` | Working four-probe ESPHome config |
 | `esphome/secrets.example.yaml` | The secrets it needs |
-| `case/` | Case files (see [Case](#case)) |
+| `case/` | Print files (3MF) and editable CAD (STEP), see [Case](#case) |
 
 ## What's measured and what isn't
 
@@ -182,7 +182,12 @@ What I'd do differently:
 
 ## Case
 
-<!-- Put the STL / STEP / 3MF files in case/ and list them here -->
+| Path | What |
+| --- | --- |
+| [`case/print/`](case/print) | 3MF files ready to slice: a test piece, two PETG plates and one TPU plate |
+| [`case/step/`](case/step) | STEP files you can edit, one per part plus the full assembly |
+
+See [`case/README.md`](case/README.md) for what's on each plate and the slicer settings.
 
 The case is built around my exact parts, so **expect to edit it.** Measure your own before printing:
 
