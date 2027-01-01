@@ -1,0 +1,192 @@
+# Four-probe WiFi meat thermometer: ESP32-S3 + ADS1115 + Inkbird replacement probes.
+# A starting point, not a finished product. Read the README before trusting a number.
+#
+# Copy secrets.example.yaml to secrets.yaml and fill it in.
+
+substitutions:
+  # What your 3.3V rail really measures. An empty probe jack reads the rail, so flash once,
+  # unplug every probe, and copy the voltage the box reports into here.
+  vref: "3.30"
+  # An empty jack reads within about 0.5% of the rail. Set this to vref x 0.995.
+  unplugged_above: "3.28"
+  # My four probes, calibrated at 32, 105 and 178°F: about 48k at 77°F, B about 3930.
+  # Not the 100k I first assumed. Check yours.
+  probe_r25: "48kOhm"
+  probe_b: "3930"
+
+esphome:
+  name: meat-thermometer
+  friendly_name: Meat Thermometer
+
+esp32:
+  board: esp32-s3-devkitc-1
+  flash_size: 16MB          # N16R8 board. Change for yours
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+i2c:
+  sda: GPIO8
+  scl: GPIO9
+
+ads1115:
+  - address: 0x48
+
+# The onboard RGB LED as a connection light: dim green when Home Assistant is connected,
+# dim red when it isn't. It is on GPIO48 on most S3 dev boards and GPIO38 on some.
+light:
+  - platform: esp32_rmt_led_strip
+    id: onboard_led
+    pin: GPIO48
+    num_leds: 1
+    chipset: ws2812
+    rgb_order: GRB
+    restore_mode: ALWAYS_OFF
+    default_transition_length: 0s
+
+interval:
+  - interval: 2s
+    then:
+      - if:
+          condition:
+            api.connected:
+          then:
+            - light.turn_on: {id: onboard_led, brightness: 12%, red: 0%, green: 100%, blue: 0%}
+          else:
+            - light.turn_on: {id: onboard_led, brightness: 12%, red: 100%, green: 0%, blue: 0%}
+
+# Each probe is three sensors: voltage -> resistance -> temperature.
+#
+# The voltage is sampled every second and the 0.9 quantile of the last 10 samples is sent
+# every 5 seconds. WiFi transmits pull the 3.3V rail down by about 0.1 V for a moment, which
+# reads several degrees warm. The dips only ever go down, so keeping a high sample drops
+# them. A median did not: too many samples were caught in a dip.
+.voltage_filters: &voltage_filters
+  - quantile:
+      window_size: 10
+      send_every: 5
+      send_first_at: 5
+      quantile: 0.9
+
+sensor:
+  # ---- Probe 1 (A0) ----
+  - platform: ads1115
+    id: probe1_voltage
+    name: "Probe 1 Voltage"
+    multiplexer: A0_GND
+    gain: 4.096
+    update_interval: 1s
+    accuracy_decimals: 4
+    entity_category: diagnostic
+    filters: *voltage_filters
+  - platform: resistance
+    id: probe1_resistance
+    sensor: probe1_voltage
+    configuration: DOWNSTREAM
+    resistor: 10kOhm
+    reference_voltage: ${vref}V
+  - platform: ntc
+    sensor: probe1_resistance
+    name: "Probe 1 Temperature"
+    calibration:
+      b_constant: ${probe_b}
+      reference_temperature: 25°C
+      reference_resistance: ${probe_r25}
+    filters:
+      # No probe plugged in: report "unknown" instead of a nonsense temperature.
+      - lambda: 'return id(probe1_voltage).state > ${unplugged_above} ? NAN : x;'
+
+  # ---- Probe 2 (A1) ----
+  - platform: ads1115
+    id: probe2_voltage
+    name: "Probe 2 Voltage"
+    multiplexer: A1_GND
+    gain: 4.096
+    update_interval: 1s
+    accuracy_decimals: 4
+    entity_category: diagnostic
+    filters: *voltage_filters
+  - platform: resistance
+    id: probe2_resistance
+    sensor: probe2_voltage
+    configuration: DOWNSTREAM
+    resistor: 10kOhm
+    reference_voltage: ${vref}V
+  - platform: ntc
+    sensor: probe2_resistance
+    name: "Probe 2 Temperature"
+    calibration:
+      b_constant: ${probe_b}
+      reference_temperature: 25°C
+      reference_resistance: ${probe_r25}
+    filters:
+      - lambda: 'return id(probe2_voltage).state > ${unplugged_above} ? NAN : x;'
+
+  # ---- Probe 3 (A2) ----
+  - platform: ads1115
+    id: probe3_voltage
+    name: "Probe 3 Voltage"
+    multiplexer: A2_GND
+    gain: 4.096
+    update_interval: 1s
+    accuracy_decimals: 4
+    entity_category: diagnostic
+    filters: *voltage_filters
+  - platform: resistance
+    id: probe3_resistance
+    sensor: probe3_voltage
+    configuration: DOWNSTREAM
+    resistor: 10kOhm
+    reference_voltage: ${vref}V
+  - platform: ntc
+    sensor: probe3_resistance
+    name: "Probe 3 Temperature"
+    calibration:
+      b_constant: ${probe_b}
+      reference_temperature: 25°C
+      reference_resistance: ${probe_r25}
+    filters:
+      - lambda: 'return id(probe3_voltage).state > ${unplugged_above} ? NAN : x;'
+
+  # ---- Probe 4 (A3) ----
+  - platform: ads1115
+    id: probe4_voltage
+    name: "Probe 4 Voltage"
+    multiplexer: A3_GND
+    gain: 4.096
+    update_interval: 1s
+    accuracy_decimals: 4
+    entity_category: diagnostic
+    filters: *voltage_filters
+  - platform: resistance
+    id: probe4_resistance
+    sensor: probe4_voltage
+    configuration: DOWNSTREAM
+    resistor: 10kOhm
+    reference_voltage: ${vref}V
+  - platform: ntc
+    sensor: probe4_resistance
+    name: "Probe 4 Temperature"
+    calibration:
+      b_constant: ${probe_b}
+      reference_temperature: 25°C
+      reference_resistance: ${probe_r25}
+    filters:
+      - lambda: 'return id(probe4_voltage).state > ${unplugged_above} ? NAN : x;'
+
+  - platform: wifi_signal
+    name: "WiFi Signal"
+    update_interval: 60s
