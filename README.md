@@ -33,10 +33,6 @@ Read this before you trust a number in here.
 
 - The rows of the reference table between and above the three measured points. Nothing above 178°F has been checked against a reference, so smoker-temperature readings rely on the curve carrying on as fitted.
 
-**Not done yet**
-
-- Waterproofing and long-term testing near heat.
-
 ## How it works
 
 Probe > voltage divider > ADS1115 > ESP32-S3 (ESPHome) > Home Assistant
